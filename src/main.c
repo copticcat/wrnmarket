@@ -12,6 +12,7 @@ int simloaded = 0;
 
 frac_t walletvol;
 
+frac_t simvol;
 frac_t liquidvol;
 frac_t activevol;
 frac_t liquidity;
@@ -30,7 +31,7 @@ int openmkts = 0;
 int closedmkts = 0;
 
 // local func defs
-int parseargs(int, char**);
+static int parseargs(int, char**);
 
 // main
 int main(int argc, char** argv) {
@@ -39,6 +40,7 @@ int main(int argc, char** argv) {
 	// initialize frac_t type global vars
 	walletvol = fracnew(0, 1);
 	
+	simvol = fracnew(0, 1);
 	liquidvol = fracnew(0, 1);
 	activevol = fracnew(0, 1);
 	liquidity = fracnew(0, 1);
@@ -56,7 +58,7 @@ int main(int argc, char** argv) {
 	return 0;}
 
 // local funcs
-int parseargs(int argc, char** argv) {
+static int parseargs(int argc, char** argv) {
 	// parse args
 //	for (int i = 1; i < argc; ++i)
 //		if (strcmp(argv[i], "--notui") == 0) {

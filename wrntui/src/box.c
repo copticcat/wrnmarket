@@ -117,12 +117,9 @@ static void delbind(char* title, char* name, void (*func)(void)){
 			bindfree(*name, func);
 			
 			int opti = -1;
-			for (int ii = 0; ii < boxv[i].optc; ++ii) {
-				if (strcmp(boxv[i].optv[ii], name) == 0 && opti == -1) {
-					free(boxv[i].optv[ii]);
-					opti = ii;}
-				if (i > opti && opti != -1)
-					boxv[i].optv[i - 1] = boxv[i].optv[i];}
+			for (int ii = 0; ii < boxv[i].optc; ++ii)
+				if (strcmp(boxv[i].optv[ii], name) == 0 && opti == -1)
+					opti = ii;
 
 			if (opti == -1)
 				abort();

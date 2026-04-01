@@ -4,14 +4,12 @@
 #include <string.h>
 
 // local func defs
+static int newcmd(int, char**);
 static int depcmd(int, char**);
 static int witcmd(int, char**);
 
 static void mainwin();
 static void mainwinupdate();
-static void maind();
-static void mainw();
-static void mainn();
 
 static void newsimwin();
 static void newsimc();
@@ -32,9 +30,6 @@ static void witwinlistleft(int, int, void**);
 static void witwinlistright(int, int, void**);
 
 // local vars
-static int maindcreated = 0;
-static int mainwcreated = 0;
-
 static int depwonvol = 0;
 
 static int witwonvol = 0;
@@ -46,8 +41,10 @@ static int newsimprobthresh = 0;
 // global funcs
 void tuicreate() {
 	cmdprefix = '/';
+	cmdnew("new", newcmd);
 	cmdnew("dep", depcmd);
 	cmdnew("wit", witcmd);
+
 	winnew("main", mainwin, mainwinupdate);
 	winnew("newsim", newsimwin, 0);
 	winnew("dep", depwin, 0);
@@ -55,90 +52,98 @@ void tuicreate() {
 
 // local funcs
 static void mainwin() {
-	int infowidth = 30;
-	int walletw = infowidth + 2;
-	int walleth = 8;
-	int simulationy = 1 + walletw;
-	int simulationw = infowidth * 3 + 2;
-	int graphsw = tuiwidth - simulationw - walletw;
-	int graphsx = 1 + tuiwidth - graphsw;
-	int graphsy = 1;
-	int graphc = 4;
-	int graphh = (tuiheight - 3) / graphc;
+	char* varclr = tuiforev[0];
+	char* mktclr = tuiforev[1];
+	char* graclr = tuiforev[2];
+
+	int infw = 30;
+	int igrac = 4, igraw = 60, igrah = (tuiheight - 2) / igrac;
+
+	int varx = 1, 				vary = 1, 	varw = infw + 4, 		varh = tuiheight - 2;
+	int grax = tuiwidth - igraw - 3, 	gray = 1, 	graw = igraw + 4, 		grah = tuiheight - 2;
+	int mktx = varx + varw, 		mkty = 1, 	mktw = tuiwidth - graw - varw, 	mkth = tuiheight - 2;
 
 	// boxes
-	boxnew(1, 1, walleth, walletw, tuiforev[0], "wallet");
-	boxnew(1, simulationy, walleth, simulationw, tuiforev[1], "simulation");
-	boxnew(1 + walleth, 1, tuiheight - walleth - 2, tuiwidth - graphsw, tuiforev[2], "mkts");
-	boxnew(graphsy, graphsx, tuiheight - 2, graphsw, tuiforev[3], "graphs");
+	boxnew(vary, varx, varh, varw, varclr, "variables");
+	boxnew(mkty, mktx, mkth, mktw, mktclr, "markets");
+	boxnew(gray, grax, grah, graw, graclr, "graphs");
+
+	// wallet vars
+	int infy = vary - 1;
+	msgnew(infy += 2, varx + 2, infw, "wallet");
+	infonew(++infy, varx + 2, infw, FOREERRTTY, "volume", &walletvol, INFOFRAC);
 	
-	// binds
-	maindcreated = 0;
-	mainwcreated = 0;
-	
-	boxbindnew("simulation", "new", mainn);
-	if ((maindcreated = fraccmp(&walletvol, &(frac_t){0, 1}) > 0))
-		boxbindnew("wallet", "deposit", maind);
-	if ((mainwcreated = fraccmp(&liquidvol, &(frac_t){0, 1}) > 0))
-		boxbindnew("wallet", "withdraw", mainw);
+	// non volatile
+	msgnew(infy += 2, varx + 2, infw, "non volatile");
 
-	// wallet infos
-	infonew(2, 3, infowidth, tuiforev[0], "vol", &walletvol, INFOFRAC);
-
-	// simulation infos
-	infonew(2, simulationy + 2, infowidth, tuiforev[1], "liquid vol", &liquidvol, INFOFRAC);
-	infonew(3, simulationy + 2, infowidth, tuiforev[1], "active vol", &activevol, INFOFRAC);
-	infonew(4, simulationy + 2, infowidth, tuiforev[1], "liquidity", &liquidity, INFOFRAC);
-	infonew(5, simulationy + 2, infowidth, tuiforev[1], "max open markets", &openmktsthresh, INFOINT);
-	infonew(6, simulationy + 2, infowidth, tuiforev[1], "probability algorithm", &probalgo, INFOINT);
-	infonew(7, simulationy + 2, infowidth, tuiforev[1], "probability threshold", &probthresh, INFOINT);
-
-	infonew(2, simulationy + 2 + infowidth, infowidth, tuiforev[1], "win vol", &wonvol, INFOFRAC);
-	infonew(3, simulationy + 2 + infowidth, infowidth, tuiforev[1], "loss vol", &lostvol, INFOFRAC);
-	infonew(4, simulationy + 2 + infowidth, infowidth, tuiforev[1], "profit vol", &profitvol, INFOFRAC);
-	infonew(5, simulationy + 2 + infowidth, infowidth, tuiforev[1], "wins", &wins, INFOINT);
-	infonew(6, simulationy + 2 + infowidth, infowidth, tuiforev[1], "losses", &losses, INFOINT);
-	infonew(7, simulationy + 2 + infowidth, infowidth, tuiforev[1], "win ratio", &winratio, INFOFRAC);
-
-	infonew(2, simulationy + 2 + infowidth * 2, infowidth, tuiforev[1], "registered markets", &reggedmkts, INFOINT);
-	infonew(3, simulationy + 2 + infowidth * 2, infowidth, tuiforev[1], "active markets", &activemkts, INFOINT);
-	infonew(4, simulationy + 2 + infowidth * 2, infowidth, tuiforev[1], "open markets", &openmkts, INFOINT);
-	infonew(5, simulationy + 2 + infowidth * 2, infowidth, tuiforev[1], "closed markets", &closedmkts, INFOINT);
+	// simulation vars
+	msgnew(infy += 2, varx + 2, infw, "simulation");
+	infonew(++infy, varx + 2, infw, FOREERRTTY, "volume", &simvol, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "liquid volume", &liquidvol, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "active volume", &activevol, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "liquidity", &liquidity, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "maximum open markets", &openmktsthresh, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "probability algorithm", &probalgo, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "probability threshold", &probthresh, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "won volume", &wonvol, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "lost volume", &lostvol, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "profit volume", &profitvol, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "wins", &wins, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "losses", &losses, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "win ratio", &winratio, INFOFRAC);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "registered markets", &reggedmkts, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "active markets", &activemkts, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "open markets", &openmkts, INFOINT);
+	infonew(++infy, varx + 2, infw, FOREWHITTY, "closed markets", &closedmkts, INFOINT);
 	
 	// list
-	listnew(walleth + 2, 3, tuiheight - walleth - 4, tuiwidth - graphsw - 4, 1);
-	listaddfield(infowidth, tuiforev[2], "id", INFOINT);
+	listnew(mkty + 1, mktx + 2, mkth - 2, mktw - 4, 1);
+	listaddfield(infw, mktclr, "id", INFOINT);
 
 	// graphs
-	graphnew(graphsy + 1, graphsx + 1, graphh - 1, graphsw - 2, tuiforev[3], &liquidvol, GRAPHFRAC);
-	boxpart("graphs", graphsy + graphh, "liquid vol");
-	graphnew(graphsy + 1 + graphh, graphsx + 1, graphh - 1, graphsw - 2, tuiforev[3], &activevol, GRAPHFRAC);
-	boxpart("graphs", graphsy + graphh * 2, "active vol");
-	graphnew(graphsy + 1 + graphh * 2, graphsx + 1, graphh - 1, graphsw - 2, tuiforev[3], &wonvol, GRAPHFRAC);
-	boxpart("graphs", graphsy + graphh * 3, "win vol");
-	graphnew(graphsy + 1 + graphh * 3, graphsx + 1, graphh - 1, graphsw - 2, tuiforev[3], &lostvol, GRAPHFRAC);
-	boxpart("graphs", graphsy + graphh * 4, "loss vol");}
+	graphnew(gray + 1, grax + 2, igrah - 1, igraw, graclr, &liquidvol, GRAPHFRAC);
+	boxpart("graphs", gray + igrah, "liquid volume");
+	graphnew(gray + 1 + igrah, grax + 2, igrah - 1, igraw, graclr, &activevol, GRAPHFRAC);
+	boxpart("graphs", gray + igrah * 2, "active volume");
+	graphnew(gray + 1 + igrah * 2, grax + 2, igrah - 1, igraw, graclr, &wonvol, GRAPHFRAC);
+	boxpart("graphs", gray + igrah * 3, "won volume");
+	graphnew(gray + 1 + igrah * 3, grax + 2, igrah - 1, igraw, graclr, &lostvol, GRAPHFRAC);
+	boxpart("graphs", gray + igrah * 4, "lost volume");
+
+	// update dynamic graphics
+	mainwinupdate();}
+
+typedef struct {
+	int id;} mkt; 
+static mkt* mktv = 0; static int mktc = 0;
 
 static void mainwinupdate() {
-	// update binds
-	if (!maindcreated && (maindcreated = fraccmp(&walletvol, &(frac_t){0, 1}) > 0))
-		boxbindnew("wallet", "deposit", maind);
-	else if (maindcreated && !(maindcreated = fraccmp(&walletvol, &(frac_t){0, 1}) > 0))
-		boxbindfree("wallet", "deposit", maind);
-	if (!mainwcreated && (mainwcreated = fraccmp(&liquidvol, &(frac_t){0, 1}) > 0))
-		boxbindnew("wallet", "withdraw", mainw);
-	else if (mainwcreated && !(mainwcreated = fraccmp(&liquidvol, &(frac_t){0, 1}) > 0))
-		boxbindfree("wallet", "withdraw", mainw);}
+	// del old mkts from list
+	for (int i = 0; i < listrecordc; ++i) {
+		// check mkt exists
+		for (int ii = 0; ii < mktc; ++ii)
+			if (mktv[ii].id == *(int*)listrecordv[ii])
+				return;
+
+		listdelrecord(&mktv[i].id);}
+
+	// add new mkts to list
+	for (int i = 0; i < mktc; ++i) {
+		// check record exists
+		for (int ii = 0; ii < listrecordc; ++ii)
+			if (*(int*)listrecordv[ii] == mktv[i].id)
+				return;
+		
+		listaddrecord((void*[]){&mktv[i].id});}}
 
 static void newsimwin() {
 	newsimopenmktsthresh = DEFOPENMKTSTHRESH;
 	newsimprobalgo = DEFPROBALGO;
 	newsimprobthresh = DEFPROBTHRESH;
 
-	int boxw = 50; int boxh = 7;
-	int boxx = tuiwidth / 2 - boxw / 2; int boxy = tuiheight / 2 - boxh / 2 + 1;
+	int boxw = 50, boxh = 7, boxx = tuiwidth / 2 - boxw / 2, boxy = tuiheight / 2 - boxh / 2 + 1;
 
-	boxnew(boxy, boxx, boxh, boxw, tuiforev[4], "new simulation");
+	boxnew(boxy, boxx, boxh, boxw, tuiforev[3], "new simulation");
 	boxbindnew("new simulation", "new", newsimn);
 	boxbindnew("new simulation", "cancel", newsimc);
 
@@ -147,7 +152,7 @@ static void newsimwin() {
 	msgnew(boxy + 4, boxx + 2, 23, "probability threshold: ");
 
 	listnew(boxy + 2, boxx + 2 + 23, boxh - 2, boxw - 4 - 23, 0);
-	listaddfield(boxw - 4 - 23, tuiforev[4], "option", LISTINT);
+	listaddfield(boxw - 4 - 23, tuiforev[3], "option", LISTINT);
 	listaddrecord((void*[]){&newsimopenmktsthresh});
 	listaddrecord((void*[]){&newsimprobalgo});
 	listaddrecord((void*[]){&newsimprobthresh});
@@ -157,17 +162,16 @@ static void newsimwin() {
 static void depwin() {
 	depwonvol = 10;
 
-	int boxw = 50; int boxh = 5;
-	int boxx = tuiwidth / 2 - boxw / 2; int boxy = tuiheight / 2 - boxh / 2 + 1;
+	int boxw = 50, boxh = 5, boxx = tuiwidth / 2 - boxw / 2, boxy = tuiheight / 2 - boxh / 2 + 1;
 
-	boxnew(boxy, boxx, boxh, boxw, tuiforev[4], "deposit");
+	boxnew(boxy, boxx, boxh, boxw, tuiforev[3], "deposit");
 	boxbindnew("deposit", "deposit", depd);
 	boxbindnew("deposit", "cancel", depc);
 	
 	msgnew(boxy + 2, boxx + 2, 20, "vol: ");
 	
 	listnew(boxy + 2, boxx + 2 + 20, boxh - 2, boxw - 4 - 20, 0);
-	listaddfield(boxw - 4 - 20, tuiforev[4], "vol", LISTINT);
+	listaddfield(boxw - 4 - 20, tuiforev[3], "vol", LISTINT);
 	listaddrecord((void*[]){&depwonvol});
 	listbindleft(depwinlistleft);
 	listbindright(depwinlistright);}
@@ -175,29 +179,19 @@ static void depwin() {
 static void witwin() {
 	witwonvol = 10;
 
-	int boxw = 50; int boxh = 5;
-	int boxx = tuiwidth / 2 - boxw / 2; int boxy = tuiheight / 2 - boxh / 2 + 1;
+	int boxw = 50, boxh = 5, boxx = tuiwidth / 2 - boxw / 2, boxy = tuiheight / 2 - boxh / 2 + 1;
 
-	boxnew(boxy, boxx, boxh, boxw, tuiforev[4], "withdraw");
+	boxnew(boxy, boxx, boxh, boxw, tuiforev[3], "withdraw");
 	boxbindnew("withdraw", "withdraw", witw);
 	boxbindnew("withdraw", "cancel", witc);
 	
 	msgnew(boxy + 2, boxx + 2, 20, "vol: ");
 	
 	listnew(boxy + 2, boxx + 2 + 20, boxh - 2, boxw - 4 - 20, 0);
-	listaddfield(boxw - 4 - 20, tuiforev[4], "vol", LISTINT);
+	listaddfield(boxw - 4 - 20, tuiforev[3], "vol", LISTINT);
 	listaddrecord((void*[]){&witwonvol});
 	listbindleft(witwinlistleft);
 	listbindright(witwinlistright);}
-
-static void maind() {
-	winshow("dep");}
-
-static void mainw() {
-	winshow("wit");}
-
-static void mainn() {
-	winshow("newsim");}
 
 static void newsimc() {
 	winshow("main");}
@@ -287,6 +281,15 @@ static void newsimlistright(int recordi, int recordc, void** recordv) {
 		newsimprobthresh = newsimprobthresh > 100 ? 100 : newsimprobthresh;
 		break;}}
 
+static int newcmd(int argc, char** argv) {
+	(void)argv;
+
+	if (argc != 1)
+		return CMDINVALIDARGC;
+
+	winshow("newsim");
+	return CMDSUCCESS;}
+
 static int depcmd(int argc, char** argv) {
 	if (argc == 1) {
 		winshow("dep");
@@ -300,6 +303,7 @@ static int depcmd(int argc, char** argv) {
 						
 	if (*check == 0 && fractod(&amount) > 0) {
 		fracadd(&liquidvol, &amount);
+		fracadd(&simvol, &amount);
 		winshow("main");
 		return CMDSUCCESS;}
 	else 
@@ -314,7 +318,8 @@ static int witcmd(int argc, char** argv) {
 		return CMDINVALIDARGC;
 	
 	if (strcmp(argv[1], "all") == 0) {
-		frac_t set = fracnew(0, 0);
+		fracsub(&simvol, &liquidvol);
+		frac_t set = fracnew(0, 1);
 		fracset(&liquidvol, &set);
 		winshow("main");
 		return CMDSUCCESS;}
@@ -325,6 +330,7 @@ static int witcmd(int argc, char** argv) {
 				
 	if (*check == 0 && fractod(&amount) > 0) {
 		fracsub(&liquidvol, &amount);
+		fracsub(&simvol, &amount);
 		winshow("main");
 		return CMDSUCCESS;}
 	else

@@ -4,6 +4,8 @@
 #define LISTFRAC 1
 #define LISTSTR 2
 
+extern void*** listrecordv; extern int listrecordc;
+
 extern void listnew(int row, int column, int rows, int columns, int drawtitles);
 extern void listaddfield(int cols, char* colour, char* name, int typeidentifier);
 extern void listaddrecord(void** values);

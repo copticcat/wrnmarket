@@ -13,6 +13,7 @@ extern int simloaded;
 
 extern frac_t walletvol;
 
+extern frac_t simvol;
 extern frac_t liquidvol;
 extern frac_t activevol;
 extern frac_t liquidity;

@@ -82,44 +82,48 @@ static void delallinfos() {
 	infoc = 0;}
 
 static int updateinfo(info_t* info) {
-	int len;
+	int figurelen = 0, titlelen = 0;
 	switch (info->type) {
-	case INFOINT:
+	case INFOINT: {
 		if (*(int*)info->value == *(int*)info->ovalue && *info->odraw != 0)
 			return 1;
 		*(int*)info->ovalue = *(int*)info->value;
-		len = snprintf(info->odraw, info->cols, "%s: %d", info->name, *(int*)info->value);
-		break;
-	case INFOFRAC:
+		
+		char* figure = malloc(info->cols + 1);
+		figurelen = snprintf(figure, info->cols, "%d", *(int*)info->value);
+		figure[info->cols] = 0;
+
+		titlelen = snprintf(info->odraw, info->cols, "%s: ", info->name);
+		snprintf(info->odraw + info->cols - figurelen, figurelen + 1, "%s", figure);
+		
+		free(figure);
+
+		break;}
+	case INFOFRAC: {
 		if (fraccmp((frac_t*)info->value, (frac_t*)info->ovalue) == 0 && *info->odraw != 0)
 			return 1;
 		*(frac_t*)info->ovalue = *(frac_t*)info->value;
-		len = snprintf(info->odraw, info->cols, "%s: %.17g", info->name, fractod((frac_t*)info->value));
-		break;
+		
+		char* figure = malloc(info->cols + 1);
+		figurelen = snprintf(figure, info->cols, "%.17g", fractod((frac_t*)info->value));
+		figure[info->cols] = 0;
+		
+		titlelen = snprintf(info->odraw, info->cols, "%s: ", info->name);
+		snprintf(info->odraw + info->cols - figurelen, figurelen + 1, "%s", figure);
+		
+		free(figure);
+
+		break;}
 	default:
 		return 1;}
 
-	len = len < 0 ? 0 : len;
-	len = len >= info->cols ? info->cols - 1 : len;
-	memset(info->odraw + len, ' ', info->cols - 1 - len);
+	memset(info->odraw + titlelen, '-', info->cols - titlelen - figurelen);
 
 	return 0;}
 	
 static void drawinfo(info_t* info) {
-	int namelen = (int)strlen(info->name) + 2;
+	int namelen = (int)strlen(info->name) + 1;
 	namelen = namelen >= info->cols ? info->cols : namelen;
 
-	if (namelen != info->cols)
-		printf("%s%.*s%s%s%s%s", 
-			MOVECURS(info->row, info->col), 
-			namelen, info->odraw, 
-			info->clr, 
-			BOLD, 
-			info->odraw + namelen, 
-			CLRATTRS);
-	else 
-		printf("%s%.*s%s", 
-			MOVECURS(info->row, info->col), 
-			namelen, info->odraw,   
-			CLRATTRS);}
+	printf("%s%.*s%s%s%.*s%s", MOVECURS(info->row, info->col), namelen, info->odraw, info->clr, BOLD, info->cols - namelen, info->odraw + namelen, CLRATTRS);} 
 

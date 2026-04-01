@@ -33,6 +33,9 @@ typedef struct {
 	void (*leftfunc)(int, int, void**);
 	void (*rightfunc)(int, int, void**);} list_t;
 
+// global vars
+void*** listrecordv = 0; int listrecordc = 0;
+
 // local vars
 static list_t list = {0};
 
@@ -213,9 +216,10 @@ static void addrecord(void** values) {
 	// allocate memory
 	record_t* record = malloc(sizeof(record_t));
 	list.recordv = realloc(list.recordv, (list.recordc + 1) * sizeof(record_t*));
+	listrecordv = realloc(listrecordv, sizeof(void**) * ++listrecordc);
 	
 	// validate allocated memory
-	if (!record || !list.recordv) 
+	if (!record || !list.recordv || !listrecordv) 
 		abort();
 	
 	// add record to recordv
@@ -254,7 +258,10 @@ static void addrecord(void** values) {
 		
 		// validate allocated children memory
 		if (!record->ovaluev[i] || !record->valueodraws[i]) 
-			abort();}}
+			abort();}
+
+	// update global vars listrecordv and listrecordc
+	listrecordv[listrecordc - 1] = record->valuev;}
 	
 static void delrecord(record_t* record) {
 	if (list.selrecord == record)
