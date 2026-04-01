@@ -1,4 +1,5 @@
 #include "../include/main.h"
+#include "../include/mkt.h"
 #include "../wrntui/include/tui.h"
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +8,7 @@
 static int newcmd(int, char**);
 static int depcmd(int, char**);
 static int witcmd(int, char**);
+static int regcmd(int, char**);
 
 static void mainwin();
 static void mainwinupdate();
@@ -44,6 +46,7 @@ void tuicreate() {
 	cmdnew("new", newcmd);
 	cmdnew("dep", depcmd);
 	cmdnew("wit", witcmd);
+	cmdnew("reg", regcmd);
 
 	winnew("main", mainwin, mainwinupdate);
 	winnew("newsim", newsimwin, 0);
@@ -113,16 +116,12 @@ static void mainwin() {
 	// update dynamic graphics
 	mainwinupdate();}
 
-typedef struct {
-	int id;} mkt; 
-static mkt* mktv = 0; static int mktc = 0;
-
 static void mainwinupdate() {
 	// del old mkts from list
 	for (int i = 0; i < listrecordc; ++i) {
 		// check mkt exists
 		for (int ii = 0; ii < mktc; ++ii)
-			if (mktv[ii].id == *(int*)listrecordv[ii])
+			if (mktv[ii].id == *(int*)listrecordv[i])
 				return;
 
 		listdelrecord(&mktv[i].id);}
@@ -281,14 +280,47 @@ static void newsimlistright(int recordi, int recordc, void** recordv) {
 		newsimprobthresh = newsimprobthresh > 100 ? 100 : newsimprobthresh;
 		break;}}
 
-static int newcmd(int argc, char** argv) {
-	(void)argv;
-
-	if (argc != 1)
+static int regcmd(int argc, char** argv) {
+	if (argc != 1 && argc != 2)
 		return CMDINVALIDARGC;
 
-	winshow("newsim");
+	char* check;
+	int amt = argc == 1 ? openmktsthresh - reggedmkts : strtol(argv[1], &check, 10);
+	
+	if (argc != 1 && *check != 0)
+		return CMDINVALIDARGV;
+	
+	for (int i = 0; i < amt; ++i)
+		mktreg();
+
+	if (strcmp(tuiwin, "main") == 0)
+		mainwinupdate();
+
 	return CMDSUCCESS;}
+
+static int newcmd(int argc, char** argv) {
+	switch (argc) {
+	case 1:
+		winshow("newsim");
+		
+		char* check1; char* check2; char* check3;
+		int arg1 = strtol(argv[1], &check1, 10);
+		int arg2 = strtol(argv[2], &check2, 10);
+		int arg3 = strtol(argv[3], &check3, 10);
+
+		if (*check1 != 0 || *check2 != 0 || *check3 != 0)
+			return CMDINVALIDARGV;
+
+		openmktsthresh = arg1;
+		probalgo = arg2;
+		probthresh = arg3;
+
+		return CMDSUCCESS;
+	case 4:
+
+		return CMDSUCCESS;
+	default:
+		return CMDINVALIDARGC;}}
 
 static int depcmd(int argc, char** argv) {
 	if (argc == 1) {
